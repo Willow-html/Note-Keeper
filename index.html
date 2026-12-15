@@ -6,9 +6,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Note Keeper" />
-  <title>Keep Notes</title>
-  <link rel="icon" type="image/png" href="icon.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <title>Myself Noter</title>
   <style>
     :root {
       --bg-primary: #F2F2F7;
@@ -24,6 +24,7 @@
       --separator: rgba(60, 60, 67, 0.15);
       --header-blur: rgba(242, 242, 247, 0.85);
       --editor-header-blur: rgba(255, 255, 255, 0.85);
+      --modal-overlay: rgba(0, 0, 0, 0.45);
     }
 
     @media (prefers-color-scheme: dark) {
@@ -41,6 +42,7 @@
         --separator: rgba(84, 84, 88, 0.45);
         --header-blur: rgba(0, 0, 0, 0.82);
         --editor-header-blur: rgba(0, 0, 0, 0.82);
+        --modal-overlay: rgba(0, 0, 0, 0.65);
       }
     }
 
@@ -57,6 +59,108 @@
       background-color: var(--bg-primary);
       color: var(--text-primary);
       overflow: hidden;
+    }
+
+    /* 鎖定畫面 */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      background-color: var(--bg-primary);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #lock-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+    }
+
+    .lock-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background-color: var(--bg-secondary);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+
+    .lock-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 6px;
+    }
+
+    .lock-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin: 0 0 24px;
+      text-align: center;
+    }
+
+    .lock-form {
+      width: 100%;
+      max-width: 280px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .passcode-input {
+      width: 100%;
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--separator);
+      background-color: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 20px;
+      letter-spacing: 4px;
+      text-align: center;
+      outline: none;
+      padding: 0 12px;
+    }
+
+    .passcode-input:focus {
+      border-color: var(--accent);
+    }
+
+    .passcode-input::placeholder {
+      font-size: 15px;
+      letter-spacing: normal;
+      color: var(--text-tertiary);
+    }
+
+    .primary-btn {
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+      background-color: var(--accent);
+      color: #000000;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .primary-btn:active {
+      opacity: 0.8;
+    }
+
+    .lock-error {
+      color: var(--danger);
+      font-size: 13px;
+      text-align: center;
+      min-height: 18px;
+      margin-top: 2px;
     }
 
     /* 視圖容器切換 */
@@ -91,9 +195,15 @@
 
     .top-actions {
       display: flex;
-      justify-content: flex-end;
-      gap: 14px;
+      justify-content: space-between;
+      align-items: center;
       margin-bottom: 6px;
+    }
+
+    .action-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .icon-btn {
@@ -375,6 +485,122 @@
       color: var(--text-tertiary);
     }
 
+    /* 密碼設定彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: var(--modal-overlay);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 150;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 310px;
+      background-color: var(--bg-secondary);
+      border-radius: 16px;
+      padding: 20px 18px 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 600;
+      text-align: center;
+      margin: 0 0 6px;
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin: 0 0 14px;
+    }
+
+    .modal-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-input {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--separator);
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: 16px;
+      text-align: center;
+      letter-spacing: 3px;
+      outline: none;
+      padding: 0 10px;
+    }
+
+    .modal-input::placeholder {
+      font-size: 13px;
+      letter-spacing: normal;
+      color: var(--text-secondary);
+    }
+
+    .modal-error {
+      color: var(--danger);
+      font-size: 12px;
+      text-align: center;
+      min-height: 16px;
+      margin-top: 6px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .modal-btn {
+      flex: 1;
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .modal-btn.cancel {
+      background-color: var(--bg-search);
+      color: var(--text-primary);
+    }
+
+    .modal-btn.confirm {
+      background-color: var(--accent);
+      color: #000000;
+      font-weight: 600;
+    }
+
+    .modal-remove-wrap {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 0.5px solid var(--separator);
+      text-align: center;
+    }
+
+    .modal-remove-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+
     /* Toast 提示 */
     .toast {
       position: fixed;
@@ -389,7 +615,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s, transform 0.25s;
-      z-index: 100;
+      z-index: 300;
       white-space: nowrap;
     }
 
@@ -401,19 +627,56 @@
 </head>
 <body>
 
+  <!-- 密碼鎖定畫面 -->
+  <div id="lock-screen" class="hidden">
+    <div class="lock-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      </svg>
+    </div>
+    <h2 class="lock-title">備忘錄已上鎖</h2>
+    <p class="lock-subtitle">請輸入 4–12 位數字密碼以解鎖</p>
+    <form class="lock-form" id="unlock-form">
+      <input
+        type="password"
+        id="unlock-input"
+        class="passcode-input"
+        inputmode="numeric"
+        pattern="[0-9]*"
+        maxlength="12"
+        placeholder="輸入密碼"
+        autocomplete="off"
+      />
+      <button type="submit" class="primary-btn">解鎖</button>
+      <div class="lock-error" id="unlock-error"></div>
+    </form>
+  </div>
+
   <!-- 列表視圖 -->
   <div id="list-view" class="view">
     <div class="list-header">
       <div class="top-actions">
-        <button class="icon-btn" id="import-btn" title="從 JSON 匯入">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          匯入
-        </button>
-        <button class="icon-btn" id="export-btn" title="匯出為 JSON">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-          匯出
-        </button>
-        <input type="file" id="file-input" accept=".json,application/json" style="display:none;" />
+        <div class="action-group">
+          <button class="icon-btn" id="lock-now-btn" title="立即上鎖" style="display:none;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            上鎖
+          </button>
+          <button class="icon-btn" id="passcode-setting-btn" title="密碼設定">
+            設定密碼
+          </button>
+        </div>
+        <div class="action-group">
+          <button class="icon-btn" id="import-btn" title="從 JSON 匯入">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            匯入
+          </button>
+          <button class="icon-btn" id="export-btn" title="匯出為 JSON">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            匯出
+          </button>
+          <input type="file" id="file-input" accept=".json,application/json" style="display:none;" />
+        </div>
       </div>
       <h1 class="large-title">備忘錄</h1>
       <div class="search-box">
@@ -458,16 +721,83 @@
     </div>
   </div>
 
+  <!-- 密碼設定 / 更改彈窗 -->
+  <div id="passcode-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 class="modal-title" id="modal-title">設定密碼</h3>
+      <p class="modal-desc" id="modal-desc">請設定 4–12 位數字密碼保護本地備忘錄</p>
+      <div class="modal-fields">
+        <input
+          type="password"
+          id="old-passcode-input"
+          class="modal-input"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="12"
+          placeholder="目前密碼"
+          style="display:none;"
+        />
+        <input
+          type="password"
+          id="new-passcode-input"
+          class="modal-input"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="12"
+          placeholder="新密碼（4–12 位數字）"
+        />
+        <input
+          type="password"
+          id="confirm-passcode-input"
+          class="modal-input"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          maxlength="12"
+          placeholder="再次輸入新密碼"
+        />
+      </div>
+      <div class="modal-error" id="modal-error"></div>
+      <div class="modal-actions">
+        <button type="button" class="modal-btn cancel" id="modal-cancel-btn">取消</button>
+        <button type="button" class="modal-btn confirm" id="modal-save-btn">儲存</button>
+      </div>
+      <div class="modal-remove-wrap" id="modal-remove-wrap" style="display:none;">
+        <button type="button" class="modal-remove-btn" id="modal-remove-btn">移除密碼鎖定（需輸入目前密碼）</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
     (function () {
       const STORAGE_KEY = 'ios_style_local_notes_v1';
+      const PASSCODE_HASH_KEY = 'ios_style_notes_passcode_hash_v1';
+
       let notes = [];
       let currentNoteId = null;
       let searchQuery = '';
 
       // DOM 元素
+      const lockScreen = document.getElementById('lock-screen');
+      const unlockForm = document.getElementById('unlock-form');
+      const unlockInput = document.getElementById('unlock-input');
+      const unlockError = document.getElementById('unlock-error');
+      const lockNowBtn = document.getElementById('lock-now-btn');
+      const passcodeSettingBtn = document.getElementById('passcode-setting-btn');
+
+      const passcodeModal = document.getElementById('passcode-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalDesc = document.getElementById('modal-desc');
+      const oldPasscodeInput = document.getElementById('old-passcode-input');
+      const newPasscodeInput = document.getElementById('new-passcode-input');
+      const confirmPasscodeInput = document.getElementById('confirm-passcode-input');
+      const modalError = document.getElementById('modal-error');
+      const modalCancelBtn = document.getElementById('modal-cancel-btn');
+      const modalSaveBtn = document.getElementById('modal-save-btn');
+      const modalRemoveWrap = document.getElementById('modal-remove-wrap');
+      const modalRemoveBtn = document.getElementById('modal-remove-btn');
+
       const listView = document.getElementById('list-view');
       const editorView = document.getElementById('editor-view');
       const listContainer = document.getElementById('list-container');
@@ -495,17 +825,169 @@
         }, 2200);
       }
 
-      // 初始化讀取
+      // 僅允許輸入數字（0-9）並限制最多 12 碼
+      function enforceDigitsOnly(inputEl) {
+        inputEl.addEventListener('input', () => {
+          inputEl.value = inputEl.value.replace(/\D/g, '').slice(0, 12);
+        });
+      }
+
+      [unlockInput, oldPasscodeInput, newPasscodeInput, confirmPasscodeInput].forEach(enforceDigitsOnly);
+
+      function isValidPasscode(code) {
+        return /^\d{4,12}$/.test(code);
+      }
+
+      // SHA-256 雜湊計算
+      async function sha256(text) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(text);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function getSavedHash() {
+        return localStorage.getItem(PASSCODE_HASH_KEY);
+      }
+
+      function updateLockUI() {
+        const hasPasscode = Boolean(getSavedHash());
+        lockNowBtn.style.display = hasPasscode ? 'inline-flex' : 'none';
+        passcodeSettingBtn.textContent = hasPasscode ? '更改密碼' : '設定密碼';
+      }
+
+      function lockApp() {
+        if (!getSavedHash()) return;
+        textarea.blur();
+        unlockInput.value = '';
+        unlockError.textContent = '';
+        lockScreen.classList.remove('hidden');
+        setTimeout(() => unlockInput.focus(), 150);
+      }
+
+      // 解鎖驗證
+      unlockForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = unlockInput.value;
+        if (!isValidPasscode(code)) {
+          unlockError.textContent = '請輸入 4–12 位數字密碼';
+          return;
+        }
+        const hashed = await sha256(code);
+        if (hashed === getSavedHash()) {
+          unlockInput.value = '';
+          unlockError.textContent = '';
+          lockScreen.classList.add('hidden');
+        } else {
+          unlockError.textContent = '密碼錯誤，請再試一次';
+          unlockInput.value = '';
+          unlockInput.focus();
+        }
+      });
+
+      lockNowBtn.addEventListener('click', lockApp);
+
+      // 開啟密碼設定/更改視窗
+      passcodeSettingBtn.addEventListener('click', () => {
+        const hasPasscode = Boolean(getSavedHash());
+        oldPasscodeInput.value = '';
+        newPasscodeInput.value = '';
+        confirmPasscodeInput.value = '';
+        modalError.textContent = '';
+
+        if (hasPasscode) {
+          modalTitle.textContent = '更改或移除密碼';
+          modalDesc.textContent = '請輸入目前密碼與 4–12 位新密碼';
+          oldPasscodeInput.style.display = 'block';
+          modalRemoveWrap.style.display = 'block';
+        } else {
+          modalTitle.textContent = '設定密碼';
+          modalDesc.textContent = '請設定 4–12 位數字密碼保護本地備忘錄';
+          oldPasscodeInput.style.display = 'none';
+          modalRemoveWrap.style.display = 'none';
+        }
+
+        passcodeModal.classList.add('show');
+        setTimeout(() => {
+          (hasPasscode ? oldPasscodeInput : newPasscodeInput).focus();
+        }, 100);
+      });
+
+      modalCancelBtn.addEventListener('click', () => {
+        passcodeModal.classList.remove('show');
+      });
+
+      // 儲存新密碼
+      modalSaveBtn.addEventListener('click', async () => {
+        const savedHash = getSavedHash();
+        modalError.textContent = '';
+
+        if (savedHash) {
+          const oldCode = oldPasscodeInput.value;
+          if (!isValidPasscode(oldCode)) {
+            modalError.textContent = '請輸入目前密碼';
+            return;
+          }
+          const oldHashed = await sha256(oldCode);
+          if (oldHashed !== savedHash) {
+            modalError.textContent = '目前密碼不正確';
+            return;
+          }
+        }
+
+        const newCode = newPasscodeInput.value;
+        const confirmCode = confirmPasscodeInput.value;
+
+        if (!isValidPasscode(newCode)) {
+          modalError.textContent = '新密碼必須為 4–12 位數字';
+          return;
+        }
+        if (newCode !== confirmCode) {
+          modalError.textContent = '兩次輸入的新密碼不一致';
+          return;
+        }
+
+        const newHashed = await sha256(newCode);
+        localStorage.setItem(PASSCODE_HASH_KEY, newHashed);
+        updateLockUI();
+        passcodeModal.classList.remove('show');
+        showToast(savedHash ? '密碼已更新' : '已啟用密碼鎖定');
+      });
+
+      // 移除密碼保護
+      modalRemoveBtn.addEventListener('click', async () => {
+        const savedHash = getSavedHash();
+        if (!savedHash) return;
+
+        const oldCode = oldPasscodeInput.value;
+        if (!isValidPasscode(oldCode)) {
+          modalError.textContent = '請先在上方輸入目前密碼以驗證移除';
+          oldPasscodeInput.focus();
+          return;
+        }
+        const oldHashed = await sha256(oldCode);
+        if (oldHashed !== savedHash) {
+          modalError.textContent = '目前密碼不正確，無法移除';
+          return;
+        }
+
+        localStorage.removeItem(PASSCODE_HASH_KEY);
+        updateLockUI();
+        passcodeModal.classList.remove('show');
+        showToast('已移除密碼鎖定');
+      });
+
+      // 初始化讀取筆記
       function loadNotes() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             notes = JSON.parse(raw);
           } else {
-            // 首次開啟的本地歡迎說明（不會存入任何個資）
             notes = [{
               id: 'welcome-' + Date.now(),
-              content: '歡迎使用本地備忘錄\n所有內容僅儲存在此手機瀏覽器內，不會上傳至任何伺服器。\n\n• 第一行文字會自動成為標題\n• 建議定期點擊右上角「匯出」備份 .json 檔案',
+              content: '歡迎使用本地備忘錄\n所有內容僅儲存在此手機瀏覽器內，不會上傳至任何伺服器。\n\n• 第一行文字會自動成為標題\n• 點擊左上角「設定密碼」可啟用 4–12 位數字鎖定\n• 建議定期點擊右上角「匯出」備份 .json 檔案',
               pinned: true,
               updatedAt: Date.now()
             }];
@@ -520,7 +1002,6 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
       }
 
-      // 拆解標題與預覽摘要
       function parseTitleAndPreview(content) {
         const lines = (content || '').split('\n').map(l => l.trim()).filter(Boolean);
         const title = lines[0] || '新增備忘錄';
@@ -528,7 +1009,6 @@
         return { title, preview };
       }
 
-      // 時間格式化
       function formatListDate(ts) {
         const d = new Date(ts);
         const now = new Date();
@@ -544,7 +1024,6 @@
         return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
       }
 
-      // 渲染列表
       function renderList() {
         const q = searchQuery.trim().toLowerCase();
         const filtered = notes
@@ -609,7 +1088,6 @@
         }[m]));
       }
 
-      // 開啟編輯頁
       function openEditor(id) {
         let note = notes.find(n => n.id === id);
         if (!note) {
@@ -635,7 +1113,6 @@
         }
       }
 
-      // 返回列表（若內容全空則自動清除該空白筆記）
       function closeEditor() {
         textarea.blur();
         const idx = notes.findIndex(n => n.id === currentNoteId);
@@ -649,7 +1126,6 @@
         renderList();
       }
 
-      // 即時自動儲存
       textarea.addEventListener('input', () => {
         const note = notes.find(n => n.id === currentNoteId);
         if (note) {
@@ -660,7 +1136,6 @@
         }
       });
 
-      // 釘選切換
       pinBtn.addEventListener('click', () => {
         const note = notes.find(n => n.id === currentNoteId);
         if (note) {
@@ -671,7 +1146,6 @@
         }
       });
 
-      // 刪除筆記
       deleteBtn.addEventListener('click', () => {
         if (!confirm('確定要刪除此則備忘錄嗎？')) return;
         notes = notes.filter(n => n.id !== currentNoteId);
@@ -680,7 +1154,6 @@
         closeEditor();
       });
 
-      // 搜尋監聽
       searchInput.addEventListener('input', () => {
         searchQuery = searchInput.value;
         clearSearchBtn.style.display = searchQuery ? 'block' : 'none';
@@ -786,9 +1259,15 @@
         reader.readAsText(file);
       });
 
-      // 啟動
+      // 啟動流程
       loadNotes();
       renderList();
+      updateLockUI();
+
+      // 若已設定密碼，啟動時自動顯示鎖定畫面
+      if (getSavedHash()) {
+        lockApp();
+      }
     })();
   </script>
 </body>
