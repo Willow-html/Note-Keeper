@@ -1349,7 +1349,7 @@
         const a = document.createElement('a');
         const dateStr = new Date().toISOString().slice(0, 10);
         a.href = url;
-        a.download = `ios-notes-backup-${dateStr}.json`;
+        a.download = `note-keeper-backup-${dateStr}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
