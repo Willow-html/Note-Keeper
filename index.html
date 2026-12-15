@@ -4,11 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" id="meta-theme-color" content="#F2F2F7" />
   <meta name="apple-mobile-web-app-title" content="Note Keeper" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="icon" type="image/png" href="icon.png" />
-  <title>Note Keeper</title>
+  <title>備忘錄</title>
   <style>
     :root {
       --bg-primary: #F2F2F7;
@@ -22,8 +23,8 @@
       --accent-active: #C69300;
       --danger: #FF3B30;
       --separator: rgba(60, 60, 67, 0.15);
-      --header-blur: rgba(242, 242, 247, 0.85);
-      --editor-header-blur: rgba(255, 255, 255, 0.85);
+      --header-blur: rgba(242, 242, 247, 0.92);
+      --editor-header-blur: rgba(255, 255, 255, 0.92);
       --modal-overlay: rgba(0, 0, 0, 0.45);
       --pin-inactive: rgba(142, 142, 147, 0.45);
 
@@ -31,6 +32,7 @@
       --font-note-title: 16px;
       --font-note-meta: 14px;
       --font-editor: 17px;
+      color-scheme: light;
     }
 
     [data-theme="dark"] {
@@ -45,10 +47,11 @@
       --accent-active: #E5C000;
       --danger: #FF453A;
       --separator: rgba(84, 84, 88, 0.45);
-      --header-blur: rgba(0, 0, 0, 0.82);
-      --editor-header-blur: rgba(0, 0, 0, 0.82);
+      --header-blur: rgba(0, 0, 0, 0.88);
+      --editor-header-blur: rgba(0, 0, 0, 0.88);
       --modal-overlay: rgba(0, 0, 0, 0.65);
       --pin-inactive: rgba(152, 152, 159, 0.45);
+      color-scheme: dark;
     }
 
     /* 字體段位 */
@@ -84,6 +87,7 @@
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
       height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
       background-color: var(--bg-primary);
@@ -101,7 +105,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);
       transition: opacity 0.25s ease, transform 0.25s ease;
     }
 
@@ -214,12 +218,10 @@
       pointer-events: none;
     }
 
-    /* 列表頁頂部導覽 */
+    /* 列表頁頂部導覽（無縫延伸至狀態列） */
     .list-header {
-      padding: calc(env(safe-area-inset-top) + 12px) 16px 8px;
-      background-color: var(--header-blur);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      padding: calc(env(safe-area-inset-top) + 10px) 16px 8px;
+      background-color: var(--bg-primary);
       z-index: 10;
     }
 
@@ -469,9 +471,7 @@
 
     .editor-header {
       padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
-      background-color: var(--editor-header-blur);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      background-color: var(--bg-editor);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -852,6 +852,7 @@
 
       // DOM 元素
       const rootEl = document.documentElement;
+      const metaThemeColor = document.getElementById('meta-theme-color');
       const themeToggleBtn = document.getElementById('theme-toggle-btn');
       const fontSizeBtn = document.getElementById('font-size-btn');
 
@@ -901,11 +902,27 @@
         }, 2000);
       }
 
+      // 更新狀態列顏色（與目前頁面背景同步）
+      function syncStatusBarColor() {
+        const theme = rootEl.getAttribute('data-theme') || 'light';
+        const isEditing = !editorView.classList.contains('hidden-right');
+        let bgColor = theme === 'dark' ? '#000000' : '#F2F2F7';
+        if (isEditing && theme === 'light') {
+          bgColor = '#FFFFFF';
+        }
+        if (metaThemeColor) {
+          metaThemeColor.setAttribute('content', bgColor);
+        }
+        document.body.style.backgroundColor = bgColor;
+        rootEl.style.backgroundColor = bgColor;
+      }
+
       // 主題初始化與切換（Light / Dark）
       function applyTheme(theme) {
         rootEl.setAttribute('data-theme', theme);
         localStorage.setItem(THEME_KEY, theme);
         themeToggleBtn.textContent = theme === 'dark' ? '淺色' : '深色';
+        syncStatusBarColor();
       }
 
       function initTheme() {
@@ -1251,6 +1268,7 @@
 
         listView.classList.add('hidden-left');
         editorView.classList.remove('hidden-right');
+        syncStatusBarColor();
 
         if (!note.content) {
           setTimeout(() => textarea.focus(), 260);
@@ -1267,6 +1285,7 @@
         currentNoteId = null;
         editorView.classList.add('hidden-right');
         listView.classList.remove('hidden-left');
+        syncStatusBarColor();
         renderList();
       }
 
