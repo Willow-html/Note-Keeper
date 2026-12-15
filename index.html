@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Note Keeper" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="icon" type="image/png" href="icon.png" />
-  <title>Myself Noter</title>
+  <title>Note Keeper</title>
   <style>
     :root {
       --bg-primary: #F2F2F7;
@@ -25,25 +25,55 @@
       --header-blur: rgba(242, 242, 247, 0.85);
       --editor-header-blur: rgba(255, 255, 255, 0.85);
       --modal-overlay: rgba(0, 0, 0, 0.45);
+      --pin-inactive: rgba(142, 142, 147, 0.45);
+
+      /* 字體大小變數（預設：中） */
+      --font-note-title: 16px;
+      --font-note-meta: 14px;
+      --font-editor: 17px;
     }
 
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-primary: #000000;
-        --bg-secondary: #1C1C1E;
-        --bg-editor: #000000;
-        --bg-search: rgba(118, 118, 128, 0.24);
-        --text-primary: #FFFFFF;
-        --text-secondary: #98989F;
-        --text-tertiary: #636366;
-        --accent: #FFD60A;
-        --accent-active: #E5C000;
-        --danger: #FF453A;
-        --separator: rgba(84, 84, 88, 0.45);
-        --header-blur: rgba(0, 0, 0, 0.82);
-        --editor-header-blur: rgba(0, 0, 0, 0.82);
-        --modal-overlay: rgba(0, 0, 0, 0.65);
-      }
+    [data-theme="dark"] {
+      --bg-primary: #000000;
+      --bg-secondary: #1C1C1E;
+      --bg-editor: #000000;
+      --bg-search: rgba(118, 118, 128, 0.24);
+      --text-primary: #FFFFFF;
+      --text-secondary: #98989F;
+      --text-tertiary: #636366;
+      --accent: #FFD60A;
+      --accent-active: #E5C000;
+      --danger: #FF453A;
+      --separator: rgba(84, 84, 88, 0.45);
+      --header-blur: rgba(0, 0, 0, 0.82);
+      --editor-header-blur: rgba(0, 0, 0, 0.82);
+      --modal-overlay: rgba(0, 0, 0, 0.65);
+      --pin-inactive: rgba(152, 152, 159, 0.45);
+    }
+
+    /* 字體段位 */
+    [data-font-size="small"] {
+      --font-note-title: 14px;
+      --font-note-meta: 12px;
+      --font-editor: 15px;
+    }
+
+    [data-font-size="medium"] {
+      --font-note-title: 16px;
+      --font-note-meta: 14px;
+      --font-editor: 17px;
+    }
+
+    [data-font-size="large"] {
+      --font-note-title: 19px;
+      --font-note-meta: 16px;
+      --font-editor: 20px;
+    }
+
+    [data-font-size="xlarge"] {
+      --font-note-title: 22px;
+      --font-note-meta: 18px;
+      --font-editor: 24px;
     }
 
     * {
@@ -198,29 +228,39 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 6px;
+      gap: 4px;
     }
 
     .action-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .icon-btn {
       background: none;
       border: none;
       color: var(--accent);
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 500;
-      padding: 4px 6px;
+      padding: 4px 5px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
+      white-space: nowrap;
     }
 
     .icon-btn:active {
       opacity: 0.6;
+    }
+
+    .pill-btn {
+      background-color: var(--bg-search);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 13px;
     }
 
     .large-title {
@@ -302,12 +342,12 @@
 
     .note-item {
       position: relative;
-      padding: 12px 16px;
+      padding: 12px 10px 12px 16px;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       transition: background-color 0.15s;
     }
 
@@ -331,7 +371,7 @@
     }
 
     .note-title {
-      font-size: 16px;
+      font-size: var(--font-note-title);
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
@@ -340,7 +380,7 @@
     }
 
     .note-meta {
-      font-size: 14px;
+      font-size: var(--font-note-meta);
       color: var(--text-secondary);
       white-space: nowrap;
       overflow: hidden;
@@ -352,10 +392,29 @@
       margin-right: 6px;
     }
 
-    .pin-badge {
-      color: var(--accent);
-      font-size: 13px;
+    /* 卡片直接釘選按鈕 */
+    .card-pin-btn {
+      background: none;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
+      cursor: pointer;
+      color: var(--pin-inactive);
+      transition: color 0.15s, background-color 0.15s, transform 0.1s;
+    }
+
+    .card-pin-btn:active {
+      background-color: var(--bg-search);
+      transform: scale(0.92);
+    }
+
+    .card-pin-btn.pinned {
+      color: var(--accent);
     }
 
     .empty-state {
@@ -477,7 +536,7 @@
       background: transparent;
       color: var(--text-primary);
       font-family: inherit;
-      font-size: 17px;
+      font-size: var(--font-editor);
       line-height: 1.55;
     }
 
@@ -659,7 +718,7 @@
       <div class="top-actions">
         <div class="action-group">
           <button class="icon-btn" id="lock-now-btn" title="立即上鎖" style="display:none;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             上鎖
           </button>
           <button class="icon-btn" id="passcode-setting-btn" title="密碼設定">
@@ -667,12 +726,16 @@
           </button>
         </div>
         <div class="action-group">
+          <button class="icon-btn pill-btn" id="theme-toggle-btn" title="切換淺色/深色模式" aria-label="切換淺色/深色模式">
+            深色
+          </button>
+          <button class="icon-btn pill-btn" id="font-size-btn" title="切換字體大小">
+            字：中
+          </button>
           <button class="icon-btn" id="import-btn" title="從 JSON 匯入">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             匯入
           </button>
           <button class="icon-btn" id="export-btn" title="匯出為 JSON">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
             匯出
           </button>
           <input type="file" id="file-input" accept=".json,application/json" style="display:none;" />
@@ -773,12 +836,25 @@
     (function () {
       const STORAGE_KEY = 'ios_style_local_notes_v1';
       const PASSCODE_HASH_KEY = 'ios_style_notes_passcode_hash_v1';
+      const THEME_KEY = 'ios_style_notes_theme_v1';
+      const FONT_SIZE_KEY = 'ios_style_notes_font_size_v1';
+
+      const FONT_LEVELS = [
+        { key: 'small', label: '小' },
+        { key: 'medium', label: '中' },
+        { key: 'large', label: '大' },
+        { key: 'xlarge', label: '特大' }
+      ];
 
       let notes = [];
       let currentNoteId = null;
       let searchQuery = '';
 
       // DOM 元素
+      const rootEl = document.documentElement;
+      const themeToggleBtn = document.getElementById('theme-toggle-btn');
+      const fontSizeBtn = document.getElementById('font-size-btn');
+
       const lockScreen = document.getElementById('lock-screen');
       const unlockForm = document.getElementById('unlock-form');
       const unlockInput = document.getElementById('unlock-input');
@@ -822,8 +898,51 @@
         clearTimeout(showToast._timer);
         showToast._timer = setTimeout(() => {
           toastEl.classList.remove('show');
-        }, 2200);
+        }, 2000);
       }
+
+      // 主題初始化與切換（Light / Dark）
+      function applyTheme(theme) {
+        rootEl.setAttribute('data-theme', theme);
+        localStorage.setItem(THEME_KEY, theme);
+        themeToggleBtn.textContent = theme === 'dark' ? '淺色' : '深色';
+      }
+
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          applyTheme(prefersDark ? 'dark' : 'light');
+        }
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        const current = rootEl.getAttribute('data-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+      });
+
+      // 字體大小初始化與四段循環切換（小／中／大／特大）
+      function applyFontSize(sizeKey) {
+        const found = FONT_LEVELS.find(f => f.key === sizeKey) || FONT_LEVELS[1];
+        rootEl.setAttribute('data-font-size', found.key);
+        localStorage.setItem(FONT_SIZE_KEY, found.key);
+        fontSizeBtn.textContent = `字：${found.label}`;
+      }
+
+      function initFontSize() {
+        const saved = localStorage.getItem(FONT_SIZE_KEY);
+        applyFontSize(saved || 'medium');
+      }
+
+      fontSizeBtn.addEventListener('click', () => {
+        const current = rootEl.getAttribute('data-font-size') || 'medium';
+        const idx = FONT_LEVELS.findIndex(f => f.key === current);
+        const next = FONT_LEVELS[(idx + 1) % FONT_LEVELS.length];
+        applyFontSize(next.key);
+      });
 
       // 僅允許輸入數字（0-9）並限制最多 12 碼
       function enforceDigitsOnly(inputEl) {
@@ -866,7 +985,6 @@
         setTimeout(() => unlockInput.focus(), 150);
       }
 
-      // 解鎖驗證
       unlockForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const code = unlockInput.value;
@@ -888,7 +1006,6 @@
 
       lockNowBtn.addEventListener('click', lockApp);
 
-      // 開啟密碼設定/更改視窗
       passcodeSettingBtn.addEventListener('click', () => {
         const hasPasscode = Boolean(getSavedHash());
         oldPasscodeInput.value = '';
@@ -918,7 +1035,6 @@
         passcodeModal.classList.remove('show');
       });
 
-      // 儲存新密碼
       modalSaveBtn.addEventListener('click', async () => {
         const savedHash = getSavedHash();
         modalError.textContent = '';
@@ -955,7 +1071,6 @@
         showToast(savedHash ? '密碼已更新' : '已啟用密碼鎖定');
       });
 
-      // 移除密碼保護
       modalRemoveBtn.addEventListener('click', async () => {
         const savedHash = getSavedHash();
         if (!savedHash) return;
@@ -987,7 +1102,7 @@
           } else {
             notes = [{
               id: 'welcome-' + Date.now(),
-              content: '歡迎使用本地備忘錄\n所有內容僅儲存在此手機瀏覽器內，不會上傳至任何伺服器。\n\n• 第一行文字會自動成為標題\n• 點擊左上角「設定密碼」可啟用 4–12 位數字鎖定\n• 建議定期點擊右上角「匯出」備份 .json 檔案',
+              content: '歡迎使用本地備忘錄\n所有內容僅儲存在此手機瀏覽器內，不會上傳至任何伺服器。\n\n• 第一行文字會自動成為標題\n• 點擊卡片右側圖釘可直接釘選或取消釘選\n• 建議定期點擊右上角「匯出」備份 .json 檔案',
               pinned: true,
               updatedAt: Date.now()
             }];
@@ -1022,6 +1137,15 @@
       function formatFullDate(ts) {
         const d = new Date(ts);
         return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+      }
+
+      function togglePinById(id) {
+        const note = notes.find(n => n.id === id);
+        if (!note) return;
+        note.pinned = !note.pinned;
+        saveNotes();
+        renderList();
+        showToast(note.pinned ? '已釘選備忘錄' : '已取消釘選');
       }
 
       function renderList() {
@@ -1064,16 +1188,36 @@
           const { title, preview } = parseTitleAndPreview(note.content);
           const item = document.createElement('div');
           item.className = 'note-item';
-          item.innerHTML = `
-            <div class="note-info">
-              <div class="note-title">${escapeHtml(title)}</div>
-              <div class="note-meta">
-                <span class="note-date">${formatListDate(note.updatedAt)}</span>
-                <span>${escapeHtml(preview)}</span>
-              </div>
+
+          const infoDiv = document.createElement('div');
+          infoDiv.className = 'note-info';
+          infoDiv.innerHTML = `
+            <div class="note-title">${escapeHtml(title)}</div>
+            <div class="note-meta">
+              <span class="note-date">${formatListDate(note.updatedAt)}</span>
+              <span>${escapeHtml(preview)}</span>
             </div>
-            ${note.pinned ? '<span class="pin-badge">📌</span>' : ''}
           `;
+
+          const pinButton = document.createElement('button');
+          pinButton.type = 'button';
+          pinButton.className = `card-pin-btn${note.pinned ? ' pinned' : ''}`;
+          pinButton.title = note.pinned ? '取消釘選' : '釘選';
+          pinButton.setAttribute('aria-label', note.pinned ? '取消釘選' : '釘選');
+          pinButton.innerHTML = `
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="${note.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 17v5"></path>
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+            </svg>
+          `;
+
+          pinButton.addEventListener('click', (e) => {
+            e.stopPropagation();
+            togglePinById(note.id);
+          });
+
+          item.appendChild(infoDiv);
+          item.appendChild(pinButton);
           item.addEventListener('click', () => openEditor(note.id));
           card.appendChild(item);
         });
@@ -1260,11 +1404,12 @@
       });
 
       // 啟動流程
+      initTheme();
+      initFontSize();
       loadNotes();
       renderList();
       updateLockUI();
 
-      // 若已設定密碼，啟動時自動顯示鎖定畫面
       if (getSavedHash()) {
         lockApp();
       }
