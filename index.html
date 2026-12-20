@@ -1147,6 +1147,13 @@
         setTimeout(() => unlockInput.focus(), 150);
       }
 
+      function handleAutoLock() {
+        if (!getSavedHash()) return;
+        if (!lockScreen.classList.contains('hidden')) return;
+        textarea.blur();
+        lockApp();
+      }
+
       unlockForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const code = unlockInput.value;
@@ -1321,7 +1328,6 @@
         return safeText.replace(regex, '<mark class="search-hl">$1</mark>');
       }
 
-      // 自動調整 textarea 高度以配合外層 .editor-body 捲動
       function autoResizeTextarea() {
         textarea.style.height = 'auto';
         textarea.style.height = Math.max(textarea.scrollHeight, 240) + 'px';
@@ -1428,7 +1434,6 @@
           lastIndex = m.end;
         });
 
-        // 末尾補上空白字元以確保結尾換行高度一致
         html += escapeHtml(text.slice(lastIndex)) + '\n';
         editorHighlights.innerHTML = html;
         editorStack.classList.add('highlighting');
@@ -1473,7 +1478,6 @@
         }
       }
 
-      // 捲動並高亮目前選中的關鍵字
       function selectEditorMatch(idx, scroll = true) {
         if (editorMatches.length === 0) return;
         editorSearchCount.textContent = `${idx + 1} / ${editorMatches.length}`;
@@ -1728,6 +1732,15 @@
       if (getSavedHash()) {
         lockApp();
       }
+
+      // 切換分頁或 App 退到背景時自動上鎖（若有設定密碼）
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          handleAutoLock();
+        }
+      });
+
+      window.addEventListener('pagehide', handleAutoLock);
     })();
   </script>
 </body>
