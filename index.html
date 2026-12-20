@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" id="meta-theme-color" content="#F2F2F7" />
-  <meta name="apple-mobile-web-app-title" content="Note Keeper" />
+  <meta name="apple-mobile-web-app-title" content="備忘錄" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="icon" type="image/png" href="icon.png" />
   <title>備忘錄</title>
@@ -27,6 +27,8 @@
       --editor-header-blur: rgba(255, 255, 255, 0.92);
       --modal-overlay: rgba(0, 0, 0, 0.45);
       --pin-inactive: rgba(142, 142, 147, 0.45);
+      --highlight-bg: rgba(224, 168, 0, 0.35);
+      --highlight-text: #000000;
 
       /* 字體大小變數（預設：中） */
       --font-note-title: 16px;
@@ -51,6 +53,8 @@
       --editor-header-blur: rgba(0, 0, 0, 0.88);
       --modal-overlay: rgba(0, 0, 0, 0.65);
       --pin-inactive: rgba(152, 152, 159, 0.45);
+      --highlight-bg: rgba(255, 214, 10, 0.35);
+      --highlight-text: #FFFFFF;
       color-scheme: dark;
     }
 
@@ -93,6 +97,14 @@
       background-color: var(--bg-primary);
       color: var(--text-primary);
       overflow: hidden;
+    }
+
+    /* 關鍵字高亮 */
+    mark.search-hl {
+      background-color: var(--highlight-bg);
+      color: var(--highlight-text);
+      border-radius: 3px;
+      padding: 0 2px;
     }
 
     /* 鎖定畫面 */
@@ -494,7 +506,7 @@
     .editor-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .done-btn {
@@ -509,6 +521,55 @@
 
     .danger-btn {
       color: var(--danger);
+    }
+
+    /* 編輯頁內搜尋列 */
+    .editor-search-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background-color: var(--bg-primary);
+      border-bottom: 0.5px solid var(--separator);
+    }
+
+    .editor-search-bar.show {
+      display: flex;
+    }
+
+    .editor-search-input {
+      flex: 1;
+      height: 32px;
+      border-radius: 8px;
+      border: none;
+      background-color: var(--bg-search);
+      color: var(--text-primary);
+      padding: 0 10px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .editor-search-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 38px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .editor-search-nav {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 16px;
+      font-weight: 600;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
+
+    .editor-search-nav:disabled {
+      color: var(--text-tertiary);
+      cursor: default;
     }
 
     .editor-body {
@@ -773,11 +834,27 @@
         備忘錄
       </button>
       <div class="editor-actions">
+        <button class="icon-btn" id="editor-find-toggle-btn" title="在此筆記中搜尋" aria-label="在此筆記中搜尋">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
         <button class="icon-btn" id="pin-btn" title="釘選">釘選</button>
         <button class="icon-btn danger-btn" id="delete-btn" title="刪除">刪除</button>
         <button class="done-btn" id="done-btn">完成</button>
       </div>
     </div>
+
+    <!-- 編輯頁內搜尋列 -->
+    <div class="editor-search-bar" id="editor-search-bar">
+      <input type="text" id="editor-search-input" class="editor-search-input" placeholder="在此筆記中搜尋..." />
+      <span class="editor-search-count" id="editor-search-count">0 / 0</span>
+      <button type="button" class="editor-search-nav" id="editor-search-prev" title="上一個" disabled>↑</button>
+      <button type="button" class="editor-search-nav" id="editor-search-next" title="下一個" disabled>↓</button>
+      <button type="button" class="icon-btn" id="editor-search-close" title="關閉搜尋">關閉</button>
+    </div>
+
     <div class="editor-body">
       <div class="editor-timestamp" id="editor-timestamp"></div>
       <textarea id="note-textarea" placeholder="輸入內容（第一行將自動作為標題）..."></textarea>
@@ -849,6 +926,8 @@
       let notes = [];
       let currentNoteId = null;
       let searchQuery = '';
+      let editorMatches = [];
+      let editorMatchIndex = -1;
 
       // DOM 元素
       const rootEl = document.documentElement;
@@ -892,6 +971,15 @@
       const importBtn = document.getElementById('import-btn');
       const fileInput = document.getElementById('file-input');
       const toastEl = document.getElementById('toast');
+
+      // 編輯頁內搜尋 DOM
+      const editorFindToggleBtn = document.getElementById('editor-find-toggle-btn');
+      const editorSearchBar = document.getElementById('editor-search-bar');
+      const editorSearchInput = document.getElementById('editor-search-input');
+      const editorSearchCount = document.getElementById('editor-search-count');
+      const editorSearchPrev = document.getElementById('editor-search-prev');
+      const editorSearchNext = document.getElementById('editor-search-next');
+      const editorSearchClose = document.getElementById('editor-search-close');
 
       function showToast(msg) {
         toastEl.textContent = msg;
@@ -1165,10 +1253,29 @@
         showToast(note.pinned ? '已釘選備忘錄' : '已取消釘選');
       }
 
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function escapeRegExp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      // 高亮搜尋關鍵字
+      function highlightText(text, query) {
+        const safeText = escapeHtml(text);
+        if (!query) return safeText;
+        const regex = new RegExp(`(${escapeRegExp(escapeHtml(query))})`, 'gi');
+        return safeText.replace(regex, '<mark class="search-hl">$1</mark>');
+      }
+
       function renderList() {
-        const q = searchQuery.trim().toLowerCase();
+        const q = searchQuery.trim();
+        const qLower = q.toLowerCase();
         const filtered = notes
-          .filter(n => !q || (n.content && n.content.toLowerCase().includes(q)))
+          .filter(n => !qLower || (n.content && n.content.toLowerCase().includes(qLower)))
           .sort((a, b) => b.updatedAt - a.updatedAt);
 
         const pinnedNotes = filtered.filter(n => n.pinned);
@@ -1180,17 +1287,17 @@
           listContainer.innerHTML = `<div class="empty-state">${q ? '找不到符合的備忘錄' : '尚無備忘錄'}</div>`;
         } else {
           if (pinnedNotes.length > 0) {
-            listContainer.appendChild(createSection('已釘選', pinnedNotes));
+            listContainer.appendChild(createSection('已釘選', pinnedNotes, q));
           }
           if (normalNotes.length > 0) {
-            listContainer.appendChild(createSection(pinnedNotes.length > 0 ? '備忘錄' : '', normalNotes));
+            listContainer.appendChild(createSection(pinnedNotes.length > 0 ? '備忘錄' : '', normalNotes, q));
           }
         }
 
-        noteCountEl.textContent = `${notes.length} 則備忘錄`;
+        noteCountEl.textContent = q ? `找到 ${filtered.length} 則結果` : `${notes.length} 則備忘錄`;
       }
 
-      function createSection(label, items) {
+      function createSection(label, items, query) {
         const wrapper = document.createElement('div');
         if (label) {
           const titleEl = document.createElement('div');
@@ -1209,10 +1316,10 @@
           const infoDiv = document.createElement('div');
           infoDiv.className = 'note-info';
           infoDiv.innerHTML = `
-            <div class="note-title">${escapeHtml(title)}</div>
+            <div class="note-title">${highlightText(title, query)}</div>
             <div class="note-meta">
               <span class="note-date">${formatListDate(note.updatedAt)}</span>
-              <span>${escapeHtml(preview)}</span>
+              <span>${highlightText(preview, query)}</span>
             </div>
           `;
 
@@ -1243,11 +1350,88 @@
         return wrapper;
       }
 
-      function escapeHtml(str) {
-        return str.replace(/[&<>"']/g, m => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[m]));
+      // 編輯頁內搜尋邏輯
+      function updateEditorSearch(jumpToFirst = false) {
+        const query = editorSearchInput.value.trim();
+        const text = textarea.value;
+        editorMatches = [];
+        editorMatchIndex = -1;
+
+        if (query) {
+          const lowerText = text.toLowerCase();
+          const lowerQuery = query.toLowerCase();
+          let startIdx = 0;
+          while (startIdx < lowerText.length) {
+            const idx = lowerText.indexOf(lowerQuery, startIdx);
+            if (idx === -1) break;
+            editorMatches.push({ start: idx, end: idx + query.length });
+            startIdx = idx + query.length;
+          }
+        }
+
+        const total = editorMatches.length;
+        editorSearchPrev.disabled = total === 0;
+        editorSearchNext.disabled = total === 0;
+
+        if (total === 0) {
+          editorSearchCount.textContent = '0 / 0';
+          return;
+        }
+
+        if (jumpToFirst) {
+          editorMatchIndex = 0;
+          selectEditorMatch(editorMatchIndex);
+        } else {
+          editorSearchCount.textContent = `${editorMatchIndex + 1 > 0 ? editorMatchIndex + 1 : 0} / ${total}`;
+        }
       }
+
+      function selectEditorMatch(idx) {
+        if (editorMatches.length === 0) return;
+        const match = editorMatches[idx];
+        editorSearchCount.textContent = `${idx + 1} / ${editorMatches.length}`;
+        textarea.focus();
+        textarea.setSelectionRange(match.start, match.end);
+      }
+
+      editorFindToggleBtn.addEventListener('click', () => {
+        const isShown = editorSearchBar.classList.toggle('show');
+        if (isShown) {
+          if (searchQuery.trim() && !editorSearchInput.value) {
+            editorSearchInput.value = searchQuery.trim();
+          }
+          editorSearchInput.focus();
+          updateEditorSearch(true);
+        }
+      });
+
+      editorSearchClose.addEventListener('click', () => {
+        editorSearchBar.classList.remove('show');
+      });
+
+      editorSearchInput.addEventListener('input', () => {
+        updateEditorSearch(true);
+      });
+
+      editorSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && editorMatches.length > 0) {
+          e.preventDefault();
+          editorMatchIndex = (editorMatchIndex + (e.shiftKey ? -1 : 1) + editorMatches.length) % editorMatches.length;
+          selectEditorMatch(editorMatchIndex);
+        }
+      });
+
+      editorSearchNext.addEventListener('click', () => {
+        if (editorMatches.length === 0) return;
+        editorMatchIndex = (editorMatchIndex + 1) % editorMatches.length;
+        selectEditorMatch(editorMatchIndex);
+      });
+
+      editorSearchPrev.addEventListener('click', () => {
+        if (editorMatches.length === 0) return;
+        editorMatchIndex = (editorMatchIndex - 1 + editorMatches.length) % editorMatches.length;
+        selectEditorMatch(editorMatchIndex);
+      });
 
       function openEditor(id) {
         let note = notes.find(n => n.id === id);
@@ -1265,6 +1449,9 @@
         textarea.value = note.content;
         editorTimestamp.textContent = formatFullDate(note.updatedAt);
         pinBtn.textContent = note.pinned ? '取消釘選' : '釘選';
+        editorSearchBar.classList.remove('show');
+        editorSearchInput.value = '';
+        updateEditorSearch(false);
 
         listView.classList.add('hidden-left');
         editorView.classList.remove('hidden-right');
@@ -1277,6 +1464,7 @@
 
       function closeEditor() {
         textarea.blur();
+        editorSearchBar.classList.remove('show');
         const idx = notes.findIndex(n => n.id === currentNoteId);
         if (idx !== -1 && !notes[idx].content.trim()) {
           notes.splice(idx, 1);
@@ -1296,6 +1484,9 @@
           note.updatedAt = Date.now();
           editorTimestamp.textContent = formatFullDate(note.updatedAt);
           saveNotes();
+          if (editorSearchBar.classList.contains('show')) {
+            updateEditorSearch(false);
+          }
         }
       });
 
