@@ -27,7 +27,8 @@
       --editor-header-blur: rgba(255, 255, 255, 0.92);
       --modal-overlay: rgba(0, 0, 0, 0.45);
       --pin-inactive: rgba(142, 142, 147, 0.45);
-      --highlight-bg: rgba(224, 168, 0, 0.35);
+      --highlight-bg: rgba(255, 230, 0, 0.55);
+      --highlight-active-bg: #FFB703;
       --highlight-text: #000000;
 
       /* 字體大小變數（預設：中） */
@@ -53,8 +54,9 @@
       --editor-header-blur: rgba(0, 0, 0, 0.88);
       --modal-overlay: rgba(0, 0, 0, 0.65);
       --pin-inactive: rgba(152, 152, 159, 0.45);
-      --highlight-bg: rgba(255, 214, 10, 0.35);
-      --highlight-text: #FFFFFF;
+      --highlight-bg: rgba(255, 214, 10, 0.42);
+      --highlight-active-bg: #FFD60A;
+      --highlight-text: #000000;
       color-scheme: dark;
     }
 
@@ -104,7 +106,13 @@
       background-color: var(--highlight-bg);
       color: var(--highlight-text);
       border-radius: 3px;
-      padding: 0 2px;
+      padding: 0;
+    }
+
+    mark.search-hl.active {
+      background-color: var(--highlight-active-bg);
+      color: #000000;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
     }
 
     /* 鎖定畫面 */
@@ -230,7 +238,7 @@
       pointer-events: none;
     }
 
-    /* 列表頁頂部導覽（無縫延伸至狀態列） */
+    /* 列表頁頂部導覽 */
     .list-header {
       padding: calc(env(safe-area-inset-top) + 10px) 16px 8px;
       background-color: var(--bg-primary);
@@ -488,6 +496,7 @@
       justify-content: space-between;
       align-items: center;
       border-bottom: 0.5px solid var(--separator);
+      z-index: 5;
     }
 
     .back-btn {
@@ -531,6 +540,7 @@
       padding: 8px 12px;
       background-color: var(--bg-primary);
       border-bottom: 0.5px solid var(--separator);
+      z-index: 5;
     }
 
     .editor-search-bar.show {
@@ -552,7 +562,7 @@
     .editor-search-count {
       font-size: 12px;
       color: var(--text-secondary);
-      min-width: 38px;
+      min-width: 40px;
       text-align: center;
       white-space: nowrap;
     }
@@ -578,6 +588,7 @@
       flex-direction: column;
       padding: 12px 18px calc(env(safe-area-inset-bottom) + 16px);
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
     }
 
     .editor-timestamp {
@@ -586,23 +597,68 @@
       color: var(--text-secondary);
       margin-bottom: 12px;
       user-select: none;
+      flex-shrink: 0;
     }
 
-    #note-textarea {
+    /* 編輯器與高亮鏡像層容器 */
+    .editor-stack {
+      position: relative;
       flex: 1;
-      width: 100%;
+      min-height: 240px;
+    }
+
+    .editor-highlights,
+    #note-textarea {
+      margin: 0;
+      padding: 0;
       border: none;
       outline: none;
-      resize: none;
-      background: transparent;
-      color: var(--text-primary);
+      width: 100%;
       font-family: inherit;
       font-size: var(--font-editor);
       line-height: 1.55;
+      letter-spacing: normal;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      tab-size: 4;
+    }
+
+    .editor-highlights {
+      display: none;
+      position: relative;
+      color: var(--text-primary);
+      pointer-events: none;
+      min-height: 100%;
+    }
+
+    .editor-stack.highlighting .editor-highlights {
+      display: block;
+    }
+
+    #note-textarea {
+      position: relative;
+      height: 100%;
+      min-height: 100%;
+      resize: none;
+      background: transparent;
+      color: var(--text-primary);
+      caret-color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    /* 搜尋反白模式時，隱藏 textarea 文字讓後方黃底 mark 透出 */
+    .editor-stack.highlighting #note-textarea {
+      position: absolute;
+      inset: 0;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      caret-color: var(--accent);
     }
 
     #note-textarea::placeholder {
       color: var(--text-tertiary);
+      -webkit-text-fill-color: var(--text-tertiary);
     }
 
     /* 密碼設定彈窗 */
@@ -855,9 +911,12 @@
       <button type="button" class="icon-btn" id="editor-search-close" title="關閉搜尋">關閉</button>
     </div>
 
-    <div class="editor-body">
+    <div class="editor-body" id="editor-body">
       <div class="editor-timestamp" id="editor-timestamp"></div>
-      <textarea id="note-textarea" placeholder="輸入內容（第一行將自動作為標題）..."></textarea>
+      <div class="editor-stack" id="editor-stack">
+        <div class="editor-highlights" id="editor-highlights" aria-hidden="true"></div>
+        <textarea id="note-textarea" placeholder="輸入內容（第一行將自動作為標題）..."></textarea>
+      </div>
     </div>
   </div>
 
@@ -966,6 +1025,8 @@
       const pinBtn = document.getElementById('pin-btn');
       const deleteBtn = document.getElementById('delete-btn');
       const textarea = document.getElementById('note-textarea');
+      const editorStack = document.getElementById('editor-stack');
+      const editorHighlights = document.getElementById('editor-highlights');
       const editorTimestamp = document.getElementById('editor-timestamp');
       const exportBtn = document.getElementById('export-btn');
       const importBtn = document.getElementById('import-btn');
@@ -990,7 +1051,7 @@
         }, 2000);
       }
 
-      // 更新狀態列顏色（與目前頁面背景同步）
+      // 更新狀態列顏色
       function syncStatusBarColor() {
         const theme = rootEl.getAttribute('data-theme') || 'light';
         const isEditing = !editorView.classList.contains('hidden-right');
@@ -1005,7 +1066,7 @@
         rootEl.style.backgroundColor = bgColor;
       }
 
-      // 主題初始化與切換（Light / Dark）
+      // 主題初始化與切換
       function applyTheme(theme) {
         rootEl.setAttribute('data-theme', theme);
         localStorage.setItem(THEME_KEY, theme);
@@ -1025,11 +1086,10 @@
 
       themeToggleBtn.addEventListener('click', () => {
         const current = rootEl.getAttribute('data-theme');
-        const next = current === 'dark' ? 'light' : 'dark';
-        applyTheme(next);
+        applyTheme(current === 'dark' ? 'light' : 'dark');
       });
 
-      // 字體大小初始化與四段循環切換（小／中／大／特大）
+      // 字體大小
       function applyFontSize(sizeKey) {
         const found = FONT_LEVELS.find(f => f.key === sizeKey) || FONT_LEVELS[1];
         rootEl.setAttribute('data-font-size', found.key);
@@ -1038,18 +1098,17 @@
       }
 
       function initFontSize() {
-        const saved = localStorage.getItem(FONT_SIZE_KEY);
-        applyFontSize(saved || 'medium');
+        applyFontSize(localStorage.getItem(FONT_SIZE_KEY) || 'medium');
       }
 
       fontSizeBtn.addEventListener('click', () => {
         const current = rootEl.getAttribute('data-font-size') || 'medium';
         const idx = FONT_LEVELS.findIndex(f => f.key === current);
-        const next = FONT_LEVELS[(idx + 1) % FONT_LEVELS.length];
-        applyFontSize(next.key);
+        applyFontSize(FONT_LEVELS[(idx + 1) % FONT_LEVELS.length].key);
+        autoResizeTextarea();
       });
 
-      // 僅允許輸入數字（0-9）並限制最多 12 碼
+      // 數字密碼限制
       function enforceDigitsOnly(inputEl) {
         inputEl.addEventListener('input', () => {
           inputEl.value = inputEl.value.replace(/\D/g, '').slice(0, 12);
@@ -1062,13 +1121,11 @@
         return /^\d{4,12}$/.test(code);
       }
 
-      // SHA-256 雜湊計算
       async function sha256(text) {
         const encoder = new TextEncoder();
         const data = encoder.encode(text);
         const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
       }
 
       function getSavedHash() {
@@ -1131,9 +1188,7 @@
         }
 
         passcodeModal.classList.add('show');
-        setTimeout(() => {
-          (hasPasscode ? oldPasscodeInput : newPasscodeInput).focus();
-        }, 100);
+        setTimeout(() => (hasPasscode ? oldPasscodeInput : newPasscodeInput).focus(), 100);
       });
 
       modalCancelBtn.addEventListener('click', () => {
@@ -1150,8 +1205,7 @@
             modalError.textContent = '請輸入目前密碼';
             return;
           }
-          const oldHashed = await sha256(oldCode);
-          if (oldHashed !== savedHash) {
+          if (await sha256(oldCode) !== savedHash) {
             modalError.textContent = '目前密碼不正確';
             return;
           }
@@ -1169,8 +1223,7 @@
           return;
         }
 
-        const newHashed = await sha256(newCode);
-        localStorage.setItem(PASSCODE_HASH_KEY, newHashed);
+        localStorage.setItem(PASSCODE_HASH_KEY, await sha256(newCode));
         updateLockUI();
         passcodeModal.classList.remove('show');
         showToast(savedHash ? '密碼已更新' : '已啟用密碼鎖定');
@@ -1186,8 +1239,7 @@
           oldPasscodeInput.focus();
           return;
         }
-        const oldHashed = await sha256(oldCode);
-        if (oldHashed !== savedHash) {
+        if (await sha256(oldCode) !== savedHash) {
           modalError.textContent = '目前密碼不正確，無法移除';
           return;
         }
@@ -1198,7 +1250,7 @@
         showToast('已移除密碼鎖定');
       });
 
-      // 初始化讀取筆記
+      // 筆記資料讀寫
       function loadNotes() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -1232,8 +1284,7 @@
       function formatListDate(ts) {
         const d = new Date(ts);
         const now = new Date();
-        const isToday = d.toDateString() === now.toDateString();
-        if (isToday) {
+        if (d.toDateString() === now.toDateString()) {
           return d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
         }
         return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
@@ -1263,12 +1314,17 @@
         return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
 
-      // 高亮搜尋關鍵字
       function highlightText(text, query) {
         const safeText = escapeHtml(text);
         if (!query) return safeText;
         const regex = new RegExp(`(${escapeRegExp(escapeHtml(query))})`, 'gi');
         return safeText.replace(regex, '<mark class="search-hl">$1</mark>');
+      }
+
+      // 自動調整 textarea 高度以配合外層 .editor-body 捲動
+      function autoResizeTextarea() {
+        textarea.style.height = 'auto';
+        textarea.style.height = Math.max(textarea.scrollHeight, 240) + 'px';
       }
 
       function renderList() {
@@ -1350,6 +1406,34 @@
         return wrapper;
       }
 
+      // 渲染編輯頁內黃底反白鏡像層
+      function renderEditorHighlights() {
+        const isBarShown = editorSearchBar.classList.contains('show');
+        const query = editorSearchInput.value.trim();
+
+        if (!isBarShown || !query || editorMatches.length === 0) {
+          editorStack.classList.remove('highlighting');
+          editorHighlights.innerHTML = '';
+          return;
+        }
+
+        const text = textarea.value;
+        let html = '';
+        let lastIndex = 0;
+
+        editorMatches.forEach((m, i) => {
+          html += escapeHtml(text.slice(lastIndex, m.start));
+          const cls = i === editorMatchIndex ? 'search-hl active' : 'search-hl';
+          html += `<mark class="${cls}" data-match-idx="${i}">${escapeHtml(text.slice(m.start, m.end))}</mark>`;
+          lastIndex = m.end;
+        });
+
+        // 末尾補上空白字元以確保結尾換行高度一致
+        html += escapeHtml(text.slice(lastIndex)) + '\n';
+        editorHighlights.innerHTML = html;
+        editorStack.classList.add('highlighting');
+      }
+
       // 編輯頁內搜尋邏輯
       function updateEditorSearch(jumpToFirst = false) {
         const query = editorSearchInput.value.trim();
@@ -1375,23 +1459,32 @@
 
         if (total === 0) {
           editorSearchCount.textContent = '0 / 0';
+          renderEditorHighlights();
           return;
         }
 
         if (jumpToFirst) {
           editorMatchIndex = 0;
-          selectEditorMatch(editorMatchIndex);
+          selectEditorMatch(editorMatchIndex, true);
         } else {
-          editorSearchCount.textContent = `${editorMatchIndex + 1 > 0 ? editorMatchIndex + 1 : 0} / ${total}`;
+          editorMatchIndex = 0;
+          editorSearchCount.textContent = `1 / ${total}`;
+          renderEditorHighlights();
         }
       }
 
-      function selectEditorMatch(idx) {
+      // 捲動並高亮目前選中的關鍵字
+      function selectEditorMatch(idx, scroll = true) {
         if (editorMatches.length === 0) return;
-        const match = editorMatches[idx];
         editorSearchCount.textContent = `${idx + 1} / ${editorMatches.length}`;
-        textarea.focus();
-        textarea.setSelectionRange(match.start, match.end);
+        renderEditorHighlights();
+
+        if (scroll) {
+          const activeMark = editorHighlights.querySelector(`mark[data-match-idx="${idx}"]`);
+          if (activeMark) {
+            activeMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
       }
 
       editorFindToggleBtn.addEventListener('click', () => {
@@ -1402,11 +1495,16 @@
           }
           editorSearchInput.focus();
           updateEditorSearch(true);
+        } else {
+          editorStack.classList.remove('highlighting');
+          editorHighlights.innerHTML = '';
         }
       });
 
       editorSearchClose.addEventListener('click', () => {
         editorSearchBar.classList.remove('show');
+        editorStack.classList.remove('highlighting');
+        editorHighlights.innerHTML = '';
       });
 
       editorSearchInput.addEventListener('input', () => {
@@ -1417,20 +1515,20 @@
         if (e.key === 'Enter' && editorMatches.length > 0) {
           e.preventDefault();
           editorMatchIndex = (editorMatchIndex + (e.shiftKey ? -1 : 1) + editorMatches.length) % editorMatches.length;
-          selectEditorMatch(editorMatchIndex);
+          selectEditorMatch(editorMatchIndex, true);
         }
       });
 
       editorSearchNext.addEventListener('click', () => {
         if (editorMatches.length === 0) return;
         editorMatchIndex = (editorMatchIndex + 1) % editorMatches.length;
-        selectEditorMatch(editorMatchIndex);
+        selectEditorMatch(editorMatchIndex, true);
       });
 
       editorSearchPrev.addEventListener('click', () => {
         if (editorMatches.length === 0) return;
         editorMatchIndex = (editorMatchIndex - 1 + editorMatches.length) % editorMatches.length;
-        selectEditorMatch(editorMatchIndex);
+        selectEditorMatch(editorMatchIndex, true);
       });
 
       function openEditor(id) {
@@ -1451,11 +1549,15 @@
         pinBtn.textContent = note.pinned ? '取消釘選' : '釘選';
         editorSearchBar.classList.remove('show');
         editorSearchInput.value = '';
-        updateEditorSearch(false);
+        editorStack.classList.remove('highlighting');
+        editorHighlights.innerHTML = '';
+        editorMatches = [];
+        editorMatchIndex = -1;
 
         listView.classList.add('hidden-left');
         editorView.classList.remove('hidden-right');
         syncStatusBarColor();
+        autoResizeTextarea();
 
         if (!note.content) {
           setTimeout(() => textarea.focus(), 260);
@@ -1465,6 +1567,8 @@
       function closeEditor() {
         textarea.blur();
         editorSearchBar.classList.remove('show');
+        editorStack.classList.remove('highlighting');
+        editorHighlights.innerHTML = '';
         const idx = notes.findIndex(n => n.id === currentNoteId);
         if (idx !== -1 && !notes[idx].content.trim()) {
           notes.splice(idx, 1);
@@ -1478,6 +1582,7 @@
       }
 
       textarea.addEventListener('input', () => {
+        autoResizeTextarea();
         const note = notes.find(n => n.id === currentNoteId);
         if (note) {
           note.content = textarea.value;
